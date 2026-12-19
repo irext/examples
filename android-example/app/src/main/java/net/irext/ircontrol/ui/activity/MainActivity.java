@@ -1,6 +1,8 @@
 package net.irext.ircontrol.ui.activity;
 
 import android.Manifest;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -8,11 +10,16 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.animation.LinearInterpolator;
+import android.widget.ImageView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -55,6 +62,22 @@ public class MainActivity extends AppCompatActivity {
 
     public MsgHandler mMsgHandler;
 
+    private static final long REFRESH_ANIMATION_MIN_DURATION = 600L;
+    private static final long REFRESH_ANIMATION_ROTATE_DURATION = 600L;
+
+    private ImageView mRefreshIcon;
+    private ObjectAnimator mRefreshAnimator;
+    private int mPendingRefreshCount = 0;
+    private long mRefreshStartTime = 0L;
+
+    private final Handler mUiHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mStopRefreshAnimationRunnable = new Runnable() {
+        @Override
+        public void run() {
+            stopRefreshAnimation();
+        }
+    };
+
     public RemoteControl getCurrentRemoteControl() {
         return mCurrentRemoteControl;
     }
@@ -95,12 +118,115 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_main, menu);
+        MenuItem refreshItem = menu.findItem(R.id.action_refresh);
+        if (null != refreshItem) {
+            View actionView = refreshItem.getActionView();
+            if (null != actionView) {
+                ImageView refreshIcon = (ImageView) actionView.findViewById(R.id.iv_refresh);
+                if (null == refreshIcon && actionView instanceof ImageView) {
+                    refreshIcon = (ImageView) actionView;
+                }
+                mRefreshIcon = refreshIcon;
+                if (null != mRefreshIcon) {
+                    mRefreshIcon.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            refreshRemotes();
+                        }
+                    });
+                    if (null != mRefreshAnimator) {
+                        mRefreshAnimator.cancel();
+                        mRefreshAnimator = null;
+                    }
+                    mRefreshIcon.setRotation(0f);
+                    if (mPendingRefreshCount > 0) {
+                        startRefreshAnimation();
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
             Log.d(TAG, "BUTTON PRESSED");
             return true;
         }
+        if (item.getItemId() == R.id.action_refresh) {
+            refreshRemotes();
+            return true;
+        }
         return super.onOptionsItemSelected(item);
+    }
+
+    private void refreshRemotes() {
+        FragmentManager fragmentManager = this.getSupportFragmentManager();
+        MainFragment remoteListFragment = (MainFragment) fragmentManager.findFragmentById(R.id.fragment_remote);
+        if (null != remoteListFragment) {
+            remoteListFragment.refreshRemotes();
+        }
+    }
+
+    public void setRefreshing(boolean refreshing) {
+        if (refreshing) {
+            if (0 == mPendingRefreshCount) {
+                mRefreshStartTime = SystemClock.uptimeMillis();
+            }
+            mPendingRefreshCount++;
+            mUiHandler.removeCallbacks(mStopRefreshAnimationRunnable);
+            startRefreshAnimation();
+        } else {
+            if (mPendingRefreshCount > 0) {
+                mPendingRefreshCount--;
+            }
+            if (0 == mPendingRefreshCount) {
+                long elapsed = SystemClock.uptimeMillis() - mRefreshStartTime;
+                long remaining = REFRESH_ANIMATION_MIN_DURATION - elapsed;
+                mUiHandler.removeCallbacks(mStopRefreshAnimationRunnable);
+                if (remaining > 0) {
+                    mUiHandler.postDelayed(mStopRefreshAnimationRunnable, remaining);
+                } else {
+                    stopRefreshAnimation();
+                }
+            }
+        }
+    }
+
+    private void startRefreshAnimation() {
+        if (null == mRefreshIcon) {
+            return;
+        }
+        if (null == mRefreshAnimator) {
+            mRefreshAnimator = ObjectAnimator.ofFloat(mRefreshIcon, View.ROTATION, 0f, 360f);
+            mRefreshAnimator.setDuration(REFRESH_ANIMATION_ROTATE_DURATION);
+            mRefreshAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            mRefreshAnimator.setInterpolator(new LinearInterpolator());
+        }
+        if (!mRefreshAnimator.isStarted()) {
+            mRefreshAnimator.start();
+        }
+    }
+
+    private void stopRefreshAnimation() {
+        mUiHandler.removeCallbacks(mStopRefreshAnimationRunnable);
+        if (null != mRefreshAnimator) {
+            mRefreshAnimator.cancel();
+            mRefreshAnimator = null;
+        }
+        if (null != mRefreshIcon) {
+            mRefreshIcon.setRotation(0f);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        mUiHandler.removeCallbacks(mStopRefreshAnimationRunnable);
+        stopRefreshAnimation();
+        super.onDestroy();
     }
 
     private void initView() {

@@ -2,6 +2,7 @@
     <string name="app_name">红外遥控</string>
     <string name="title_activity_main">红外遥控</string>
     <string name="action_settings">设置</string>
+    <string name="action_refresh">刷新</string>
 
     <!-- Public UI -->
     <string name="ptr_pull_to_refresh">下拉刷新</string>

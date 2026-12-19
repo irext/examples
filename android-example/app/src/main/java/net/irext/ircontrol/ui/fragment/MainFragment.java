@@ -15,7 +15,6 @@ import net.irext.ircontrol.R;
 import net.irext.ircontrol.bean.RemoteControl;
 import net.irext.ircontrol.ui.activity.MainActivity;
 import net.irext.ircontrol.ui.adapter.RemoteControlAdapter;
-import net.irext.ircontrol.ui.widget.PullToRefreshListView;
 import net.irext.ircontrol.utils.FileUtils;
 import net.irext.ircontrol.utils.MessageUtils;
 
@@ -47,7 +46,7 @@ public class MainFragment extends Fragment {
     private RemoteControlAdapter mRemoteControlAdapter;
 
     private TextView mTVCreateNote;
-    private PullToRefreshListView mRemoteControlList;
+    private ListView mRemoteControlList;
 
     public MainFragment() {
     }
@@ -65,14 +64,7 @@ public class MainFragment extends Fragment {
         mParent = (MainActivity)getActivity();
         View view = inflater.inflate(R.layout.fragment_main, container, false);
         mTVCreateNote = (TextView) view.findViewById(R.id.tv_create_note);
-        mRemoteControlList = (PullToRefreshListView) view.findViewById(R.id.lv_remote_list);
-
-        mRemoteControlList.setOnRefreshListener(new PullToRefreshListView.OnRefreshListener() {
-            @Override
-            public void onRefresh() {
-                listRemotes();
-            }
-        });
+        mRemoteControlList = (ListView) view.findViewById(R.id.lv_remote_list);
 
         mRemoteControlList.setOnItemClickListener(new ListView.OnItemClickListener() {
 
@@ -89,10 +81,17 @@ public class MainFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        mRemoteControlList.setRefreshing();
+        listRemotes();
+    }
+
+    public void refreshRemotes() {
+        listRemotes();
     }
 
     private void listRemotes() {
+        if (null != mParent) {
+            mParent.setRefreshing(true);
+        }
         new Thread() {
             @Override
             public void run() {
@@ -126,10 +125,12 @@ public class MainFragment extends Fragment {
                 }
             });
             mRemoteControlList.setAdapter(mRemoteControlAdapter);
-            mRemoteControlList.onRefreshComplete();
         } else {
             mTVCreateNote.setVisibility(View.VISIBLE);
             mRemoteControlList.setVisibility(View.GONE);
+        }
+        if (null != mParent) {
+            mParent.setRefreshing(false);
         }
     }
 

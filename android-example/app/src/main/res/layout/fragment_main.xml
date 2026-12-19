@@ -12,7 +12,7 @@
         tools:showIn="@layout/activity_main"
         tools:context="net.irext.ircontrol.ui.fragment.MainFragment">
 
-    <net.irext.ircontrol.ui.widget.PullToRefreshListView
+    <ListView
             android:id="@+id/lv_remote_list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
